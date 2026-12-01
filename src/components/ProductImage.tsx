@@ -1,4 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
+"use client";
+
+import { ImageSquare } from "@phosphor-icons/react";
+
 export function ProductImage({
   src,
   alt,
@@ -11,14 +15,10 @@ export function ProductImage({
   if (!src) {
     return (
       <div
-        className={`flex items-center justify-center bg-zinc-100 text-zinc-400 dark:bg-zinc-800 ${className}`}
+        className={`flex items-center justify-center bg-sand-200 text-ink-300 ${className}`}
         aria-hidden
       >
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <rect x="3" y="4" width="18" height="16" rx="2" />
-          <circle cx="9" cy="10" r="2" />
-          <path d="m21 16-5-5-8 8" />
-        </svg>
+        <ImageSquare size={26} weight="light" />
       </div>
     );
   }

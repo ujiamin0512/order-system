@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Button, Card, Input } from "@/components/Shell";
+import { ArrowSquareOut, Check, Copy } from "@phosphor-icons/react";
+import { Card, Field, Input, MiniButton, SectionTitle } from "@/components/Shell";
 
 const PAGES = [
-  { key: "buyer", label: "Buyer page", path: "/", hint: "Groups pick their name and shop" },
-  { key: "seller", label: "Seller page", path: "/seller", hint: "Live order feed, no login" },
+  { key: "buyer", label: "Buyer page", path: "/", hint: "Teams pick their name and shop" },
+  { key: "seller", label: "Seller desk", path: "/seller", hint: "Live order feed, no login" },
 ] as const;
 
-/** QR codes + links for the public buyer and seller pages, so people can scan in. */
+/** QR codes and links for the public buyer and seller pages, so people can scan in. */
 export function AccessLinks() {
   const [base, setBase] = useState("");
   const [qr, setQr] = useState<Record<string, string>>({});
+  const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
     setBase(window.location.origin);
@@ -23,7 +25,11 @@ export function AccessLinks() {
     let cancelled = false;
     Promise.all(
       PAGES.map((p) =>
-        QRCode.toDataURL(base + p.path, { width: 220, margin: 1 }).then((d) => [p.key, d] as const),
+        QRCode.toDataURL(base + p.path, {
+          width: 320,
+          margin: 1,
+          color: { dark: "#1a110d", light: "#faf1e4" },
+        }).then((d) => [p.key, d] as const),
       ),
     ).then((entries) => {
       if (!cancelled) setQr(Object.fromEntries(entries));
@@ -33,47 +39,57 @@ export function AccessLinks() {
     };
   }, [base]);
 
-  const copy = (url: string) => navigator.clipboard?.writeText(url);
+  const copy = (key: string, url: string) => {
+    navigator.clipboard?.writeText(url);
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1600);
+  };
 
   return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">Access links</h2>
-          <p className="text-xs text-zinc-500">
-            Phones can&apos;t reach <code>localhost</code> — use this PC&apos;s network address
-            (shown in the terminal as &quot;Network:&quot;) or your deployed URL.
-          </p>
-        </div>
-        <label className="w-full text-sm sm:w-72">
-          <span className="mb-1 block text-xs text-zinc-500">Base URL</span>
-          <Input value={base} onChange={(e) => setBase(e.target.value.trim())} />
-        </label>
-      </div>
+    <Card className="space-y-5">
+      <SectionTitle>Access links</SectionTitle>
+
+      <Field
+        label="Base URL"
+        hint="Phones cannot reach localhost. Use this machine's network address, shown in the terminal as Network, or your deployed URL."
+      >
+        <Input value={base} onChange={(e) => setBase(e.target.value.trim())} />
+      </Field>
+
       <div className="grid gap-4 sm:grid-cols-2">
         {PAGES.map((p) => {
           const url = base + p.path;
           return (
             <div
               key={p.key}
-              className="flex flex-col items-center gap-2 rounded-md border border-zinc-200 p-4 text-center dark:border-zinc-800"
+              className="seam flex flex-col items-center gap-3 rounded-[--radius-field] bg-sand-200/60 p-4 text-center"
             >
-              <h3 className="font-medium">{p.label}</h3>
-              <p className="text-xs text-zinc-500">{p.hint}</p>
+              <div>
+                <h3 className="font-semibold text-ink-900">{p.label}</h3>
+                <p className="text-xs text-ink-400">{p.hint}</p>
+              </div>
               {qr[p.key] ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={qr[p.key]} alt={`QR code for ${p.label}`} className="h-[220px] w-[220px] rounded bg-white" />
+                <img
+                  src={qr[p.key]}
+                  alt={`QR code for the ${p.label}`}
+                  className="h-40 w-40 rounded-[--radius-field]"
+                />
               ) : (
-                <div className="h-[220px] w-[220px] rounded bg-zinc-100 dark:bg-zinc-800" />
+                <div className="h-40 w-40 animate-pulse rounded-[--radius-field] bg-sand-200" />
               )}
-              <code className="break-all text-xs">{url}</code>
+              <code className="tabular break-all font-mono text-[11px] text-ink-400">{url}</code>
               <div className="flex gap-2">
                 <a href={url} target="_blank" rel="noreferrer">
-                  <Button variant="secondary">Open</Button>
+                  <MiniButton>
+                    <ArrowSquareOut size={14} />
+                    Open
+                  </MiniButton>
                 </a>
-                <Button variant="ghost" onClick={() => copy(url)}>
-                  Copy link
-                </Button>
+                <MiniButton onClick={() => copy(p.key, url)}>
+                  {copied === p.key ? <Check size={14} weight="bold" /> : <Copy size={14} />}
+                  {copied === p.key ? "Copied" : "Copy"}
+                </MiniButton>
               </div>
             </div>
           );

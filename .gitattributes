@@ -1,0 +1,13 @@
+# Line endings are decided here rather than by each machine's core.autocrlf,
+# so the same file does not show up as changed just because of where it was
+# checked out. Text is stored and checked out as LF.
+* text=auto eol=lf
+
+# Binary, so Git never touches the bytes.
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary

@@ -3,17 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Product } from "@/lib/types";
+import { Plus, Trash } from "@phosphor-icons/react";
 import {
   Badge,
   Button,
   Card,
+  Empty,
   ErrorText,
+  Field,
   Input,
+  MiniButton,
+  SectionTitle,
   Shell,
-  TableWrap,
 } from "@/components/Shell";
 import { ProductImage } from "@/components/ProductImage";
-import { AdminNav } from "@/components/AdminNav";
+import { AdminSignOut } from "@/components/AdminNav";
+import { adminNav } from "@/components/nav";
 
 type Form = {
   name: string;
@@ -102,23 +107,23 @@ export default function AdminProductsPage() {
     const values = fromForm(form);
     if (!values.name) return setError("Name is required");
     if (!Number.isInteger(values.points) || values.points < 0)
-      return setError("Points must be a whole number ≥ 0");
+      return setError("Points must be a whole number of 0 or more");
     if (
       values.is_rental &&
       (!Number.isInteger(values.rental_minutes) || values.rental_minutes < 1)
     )
-      return setError("Rental minutes must be a whole number ≥ 1");
+      return setError("Rental minutes must be a whole number of 1 or more");
     if (
       values.max_per_group !== null &&
       (!Number.isInteger(values.max_per_group) || values.max_per_group < 1)
     )
-      return setError("Max per group must be a whole number ≥ 1 (or blank)");
+      return setError("Max per team must be a whole number of 1 or more, or blank");
     if (
       values.global_inventory !== null &&
       (!Number.isInteger(values.global_inventory) ||
         values.global_inventory < 0)
     )
-      return setError("Global inventory must be a whole number ≥ 0 (or blank)");
+      return setError("Global inventory must be a whole number of 0 or more, or blank");
 
     setBusy(true);
     setError(null);
@@ -155,7 +160,7 @@ export default function AdminProductsPage() {
     if (error)
       setError(
         error.code === "23503"
-          ? `"${p.name}" has been ordered and cannot be deleted. Set its inventory to 0 to hide it from the market instead.`
+          ? `"${p.name}" has been ordered already, so it cannot be deleted. Set its inventory to 0 to take it off the market instead.`
           : error.message,
       );
     load();
@@ -168,19 +173,16 @@ export default function AdminProductsPage() {
   });
 
   return (
-    <Shell title="Admin · Products" right={<AdminNav />}>
+    <Shell title="Products" nav={adminNav} right={<AdminSignOut />} wide>
       <ErrorText>{error}</ErrorText>
-      <div className="grid gap-6 md:grid-cols-[320px_1fr]">
-        <Card className="h-fit space-y-3">
-          <h2 className="font-semibold">
-            {editing === "new"
-              ? "New product"
-              : editing
-                ? "Edit product"
-                : "Product"}
-          </h2>
+      <div className="grid gap-6 lg:grid-cols-[340px_1fr] lg:items-start">
+        <Card className="h-fit space-y-4 lg:sticky lg:top-24">
+          <SectionTitle>
+            {editing === "new" ? "New product" : editing ? "Edit product" : "Products"}
+          </SectionTitle>
           {editing === null ? (
             <Button className="w-full" onClick={() => startEdit(null)}>
+              <Plus size={16} weight="bold" />
               Add product
             </Button>
           ) : (
@@ -189,14 +191,14 @@ export default function AdminProductsPage() {
                 <ProductImage
                   src={file ? URL.createObjectURL(file) : form.image_url}
                   alt=""
-                  className="h-20 w-20 shrink-0 rounded-md"
+                  className="h-20 w-20 shrink-0 rounded-[--radius-field]"
                 />
                 <div className="space-y-1 text-sm">
                   <input
                     type="file"
                     accept="image/*"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                    className="block w-full text-xs"
+                    className="block w-full text-xs text-ink-500 file:mr-2 file:rounded-full file:border-0 file:bg-line-200 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink-800"
                   />
                   {(form.image_url || file) && (
                     <Button
@@ -211,59 +213,37 @@ export default function AdminProductsPage() {
                   )}
                 </div>
               </div>
-              <label className="block space-y-1 text-sm">
-                <span>Name</span>
+              <Field label="Name">
                 <Input {...field("name")} />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Points</span>
+              </Field>
+              <Field label="Points">
                 <Input type="number" min={0} {...field("points")} />
-              </label>
-              <label className="flex items-center gap-2 text-sm">
+              </Field>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-700">
                 <input
                   type="checkbox"
                   checked={form.is_rental}
-                  onChange={(e) =>
-                    setForm({ ...form, is_rental: e.target.checked })
-                  }
+                  onChange={(e) => setForm({ ...form, is_rental: e.target.checked })}
+                  className="mt-0.5 h-4 w-4 accent-[var(--color-vermillion-500)]"
                 />
-                <span>
-                  Rental item (stock returns when the order is completed)
-                </span>
+                <span>Rental item. Its stock returns when the order is marked Completed.</span>
               </label>
               {form.is_rental && (
-                <label className="block space-y-1 text-sm">
-                  <span>Rent duration (minutes)</span>
+                <Field label="Rent duration in minutes">
                   <Input type="number" min={1} {...field("rental_minutes")} />
-                </label>
+                </Field>
               )}
-              <label className="block space-y-1 text-sm">
-                <span>Max per group (blank = no limit)</span>
-                <Input
-                  type="number"
-                  min={1}
-                  placeholder="No limit"
-                  {...field("max_per_group")}
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Global inventory (blank = unlimited)</span>
-                <Input
-                  type="number"
-                  min={0}
-                  placeholder="Unlimited"
-                  {...field("global_inventory")}
-                />
-              </label>
+              <Field label="Max per team" hint="Leave blank for no limit.">
+                <Input type="number" min={1} placeholder="No limit" {...field("max_per_group")} />
+              </Field>
+              <Field label="Global inventory" hint="Leave blank for unlimited.">
+                <Input type="number" min={0} placeholder="Unlimited" {...field("global_inventory")} />
+              </Field>
               <div className="flex gap-2">
                 <Button className="flex-1" onClick={save} disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
+                  {busy ? "Saving" : "Save"}
                 </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setEditing(null)}
-                  disabled={busy}
-                >
+                <Button variant="secondary" onClick={() => setEditing(null)} disabled={busy}>
                   Cancel
                 </Button>
               </div>
@@ -272,66 +252,55 @@ export default function AdminProductsPage() {
         </Card>
 
         <Card>
-          <TableWrap>
-            <table className="w-full min-w-[480px] text-sm">
-              <thead className="text-left text-xs uppercase text-zinc-500">
-                <tr>
-                  <th className="pb-2">Product</th>
-                  <th className="pb-2 text-right">Points</th>
-                  <th className="pb-2">Rules</th>
-                  <th className="pb-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr
-                    key={p.id}
-                    className="border-t border-zinc-100 dark:border-zinc-800"
-                  >
-                    <td className="py-2 font-medium">
-                      <div className="flex items-center gap-2">
-                        <ProductImage
-                          src={p.image_url}
-                          alt=""
-                          className="h-10 w-10 shrink-0 rounded"
-                        />
-                        {p.name}
-                      </div>
-                    </td>
-                    <td className="py-2 text-right">{p.points}</td>
-                    <td className="py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {p.is_rental && (
-                          <Badge tone="warn">Rent {p.rental_minutes} min</Badge>
-                        )}
-                        {p.max_per_group !== null && (
-                          <Badge>Max {p.max_per_group}/group</Badge>
-                        )}
-                        {p.global_inventory !== null && (
-                          <Badge>Stock {p.global_inventory}</Badge>
-                        )}
-                        {!p.is_rental &&
-                          p.max_per_group === null &&
-                          p.global_inventory === null && (
-                            <span className="text-xs text-zinc-400">
-                              No limit
-                            </span>
-                          )}
-                      </div>
-                    </td>
-                    <td className="py-2 text-right whitespace-nowrap">
-                      <Button variant="ghost" onClick={() => startEdit(p)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" onClick={() => remove(p)}>
-                        Delete
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableWrap>
+          <SectionTitle
+            aside={
+              <span className="tabular font-mono text-xs text-ink-400">
+                {products.length} item{products.length === 1 ? "" : "s"}
+              </span>
+            }
+          >
+            On the table
+          </SectionTitle>
+
+          {products.length === 0 ? (
+            <Empty>No products yet.</Empty>
+          ) : (
+            <ul className="divide-y divide-line-200/60">
+              {products.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <ProductImage
+                    src={p.image_url}
+                    alt=""
+                    className="h-12 w-12 shrink-0 rounded-[--radius-field]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink-900">{p.name}</p>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {p.is_rental && <Badge tone="rental">Rent {p.rental_minutes} min</Badge>}
+                      {p.max_per_group !== null && <Badge>Max {p.max_per_group} per team</Badge>}
+                      {p.global_inventory !== null && <Badge>Stock {p.global_inventory}</Badge>}
+                      {!p.is_rental && p.max_per_group === null && p.global_inventory === null && (
+                        <span className="text-xs text-ink-400">No limit</span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="tabular shrink-0 font-mono text-base font-bold text-saffron-600">
+                    {p.points}
+                  </span>
+                  <div className="flex shrink-0 gap-2">
+                    <MiniButton onClick={() => startEdit(p)}>Edit</MiniButton>
+                    <MiniButton
+                      onClick={() => remove(p)}
+                      className="hover:!bg-bougain-50 hover:!text-bougain-600"
+                    >
+                      <Trash size={14} />
+                      Delete
+                    </MiniButton>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </Shell>

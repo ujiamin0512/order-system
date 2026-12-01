@@ -1,26 +1,166 @@
 @import "tailwindcss";
 
+/* ============================================================
+   Colourful Melaka
+   Daylight, not dusk. A clean warm-paper base carries the UI; the
+   colour comes from the event poster: Stadthuys vermillion, the
+   bougainvillea along the wall, trishaw saffron, jade from the baju,
+   and the coral-to-gold sunset behind it all.
+
+   Locks (see the design notes in README):
+     Theme   - one theme, light. No section inverts.
+     Accent  - vermillion is the only action colour. Saffron, jade and
+               bougainvillea are semantic only (rental, positive, alert).
+     Radius  - cards 1rem, fields .625rem, buttons full pill.
+     Colour fields - the sunset wash appears at most once per screen,
+               behind the masthead. Everything else sits on paper.
+   ============================================================ */
+
+@theme {
+  /* Paper: the ground almost everything sits on. */
+  --color-sand-0: #ffffff;
+  --color-sand-50: #fffcf7;
+  --color-sand-100: #fdf4e8;
+  --color-sand-200: #f8e7d2;
+  --color-line-200: #f0d9bd;
+  --color-line-300: #e2c09e;
+
+  /* Ink: warm near-black through to a faint caption grey. */
+  --color-ink-900: #2b1511;
+  --color-ink-800: #43231a;
+  --color-ink-700: #5a3326;
+  --color-ink-500: #8a5a46;
+  --color-ink-400: #86604c;
+  --color-ink-300: #c09c84;
+
+  /* Poster colour. The -600 steps are the ones that pass on paper. */
+  --color-vermillion-50: #fdeee9;
+  --color-vermillion-300: #f08f6c;
+  --color-vermillion-400: #e2683f;
+  --color-vermillion-500: #cf4620;
+  --color-vermillion-600: #b03618;
+  --color-vermillion-700: #8f2a11;
+
+  --color-saffron-50: #fdf3dd;
+  --color-saffron-400: #e8a33d;
+  --color-saffron-500: #c9821c;
+  --color-saffron-600: #9c6005;
+
+  --color-jade-50: #e4f4ee;
+  --color-jade-400: #35a183;
+  --color-jade-500: #1c8468;
+  --color-jade-600: #11674f;
+
+  --color-bougain-50: #fdebf2;
+  --color-bougain-400: #e0518d;
+  --color-bougain-500: #c62f6f;
+  --color-bougain-600: #a31c57;
+
+  --font-display: var(--font-display), Georgia, serif;
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
+
+  --radius-card: 1rem;
+  --radius-field: 0.625rem;
+
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  /* The poster's sky: coral into gold. Used behind mastheads only. */
+  --sunset: linear-gradient(
+    168deg,
+    #f7a9bd 0%,
+    #fbb089 38%,
+    #fcc87f 68%,
+    #fde3b4 100%
+  );
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--color-sand-100);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  min-height: 100dvh;
+  background-color: var(--color-sand-100);
+  color: var(--color-ink-800);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Paper grain. Fixed and inert, so it never repaints with scrolling. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* The one large colour field per screen: the poster sky. */
+.sunset {
+  background-image: var(--sunset);
+}
+
+/* Numbers line up in columns and never jitter as they tick. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Hairline in warm ink rather than a grey box border. */
+.seam {
+  border: 1px solid var(--color-line-200);
+}
+
+/* Soft lift, tinted to the paper rather than a black drop shadow. */
+.varnish {
+  box-shadow:
+    0 1px 2px rgb(96 48 24 / 0.05),
+    0 10px 28px -18px rgb(96 48 24 / 0.28);
+}
+
+::selection {
+  background: var(--color-saffron-400);
+  color: var(--color-ink-900);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-vermillion-500);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-color: var(--color-line-300) transparent;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* A figure that just changed draws the eye for a moment, then settles. */
+@keyframes value-settle {
+  0% {
+    color: var(--color-saffron-600);
+    transform: translateY(-2px);
+  }
+  100% {
+    color: inherit;
+    transform: translateY(0);
+  }
+}
+.value-settle {
+  animation: value-settle 900ms var(--ease-settle);
 }

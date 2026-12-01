@@ -239,6 +239,12 @@ where not exists (select 1 from public.order_products);
 -- ---------- Product images ----------
 -- Run supabase/migrate_images.sql to create the storage bucket and its policies.
 
+-- ---------- Event operations ----------
+-- Team numbers, points ledger, order codes, market switch, balance
+-- enforcement, refunds and rental tracking live in:
+--   supabase/migrate_event_ops.sql
+-- Run it after this file, on new and existing projects alike.
+
 -- ---------- Make yourself admin ----------
 -- 1. Supabase dashboard -> Authentication -> Users -> "Add user" (email + password).
 -- 2. Run (replace the email):

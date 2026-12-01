@@ -1,36 +1,44 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { cartTotal, useCart } from "@/store/cart";
-import { Button } from "@/components/Shell";
+import { SignOut } from "@phosphor-icons/react";
+import { useCart } from "@/store/cart";
+import { fmtPoints } from "@/lib/types";
 
-export function BuyerHeaderRight() {
+/**
+ * Team identity and the number that matters most to a buyer: points left.
+ * Shown on every buyer screen so nobody fills a cart they cannot afford.
+ */
+export function BuyerHeaderRight({ remaining }: { remaining: number | null }) {
   const router = useRouter();
-  const { groupName, lines, clearGroup } = useCart();
-  const count = lines.reduce((n, l) => n + l.quantity, 0);
+  const { groupName, clearGroup } = useCart();
+  const short = remaining !== null && remaining <= 0;
+
   return (
     <>
-      <span className="hidden text-zinc-500 sm:inline">{groupName}</span>
-      <Link
-        href="/cart"
-        className="rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-      >
-        <span className="sm:hidden">Cart ({count}) · {cartTotal(lines)} pts</span>
-        <span className="hidden sm:inline">
-          Cart · {count} item{count === 1 ? "" : "s"} · {cartTotal(lines)} pts
+      <div className="flex flex-col items-end leading-tight">
+        <span className="max-w-[9rem] truncate text-xs text-ink-400 sm:max-w-none">
+          {groupName}
         </span>
-      </Link>
-      <Button
-        variant="ghost"
+        <span
+          className={`tabular font-mono text-sm font-bold ${
+            short ? "text-bougain-600" : "text-jade-600"
+          }`}
+        >
+          {remaining === null ? "-" : fmtPoints(remaining)} pts left
+        </span>
+      </div>
+      <button
         onClick={() => {
           clearGroup();
           router.push("/");
         }}
+        aria-label="Switch team"
+        title="Switch team"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors duration-300 ease-settle hover:bg-sand-200 hover:text-ink-800"
       >
-        <span className="sm:hidden">Switch</span>
-        <span className="hidden sm:inline">Switch group</span>
-      </Button>
+        <SignOut size={18} />
+      </button>
     </>
   );
 }

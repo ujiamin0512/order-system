@@ -20,14 +20,76 @@ Next.js (App Router) + Tailwind + Zustand + Supabase. Spec: [order-system.md](or
 | --- | --- | --- |
 | `/` | Buyer | Pick a group from the dropdown (no login). |
 | `/market`, `/cart` | Buyer | Browse, add to cart, checkout. Cart persists in localStorage per browser. |
-| `/seller`, `/seller/[id]` | Seller | Public, no login. Live order feed grouped by group; update status. |
-| `/admin/login` | Admin | Email + password (Supabase Auth). |
-| `/admin`, `/admin/groups`, `/admin/products` | Admin | Analytics, bulk group creation, product CRUD. Guarded by `src/proxy.ts`. |
+| `/seller`, `/seller/[id]` | Seller | Public, no login. Live order feed grouped by team, filterable by team and status; update status, refund lines. |
+| `/admin/login` | Admin | Password only. Signs in as `NEXT_PUBLIC_ADMIN_EMAIL` through Supabase Auth. |
+| `/admin`, `/admin/groups`, `/admin/products`, `/admin/points` | Admin | Overview, teams, products, scoring import and export. Guarded by `src/proxy.ts`. |
+| `/board` | Anyone | Projector view. Two slides: the points board and a scan-to-order QR. |
 
 ## Business rules (as implemented)
 
-- Points are a running total only — groups have no balance to deduct from.
+- Each team has a points balance. `place_order()` refuses an order that costs more than the balance minus what the team has already spent.
 - `max_per_group` is a **lifetime** limit across all of a group's orders.
 - `global_inventory`: non-rental units are consumed forever; rental units return to stock when the seller marks the order **Completed**.
 - Validation runs client-side for instant feedback and again server-side inside the `place_order()` RPC (atomic, with a lock so two groups can't both take the last unit).
 - Sellers have no login, so anyone with the URL can change order status; a DB trigger prevents changing anything other than `status` without an admin session.
+
+## Running SQL
+
+`npm run db` applies SQL straight to the database, so migrations do not have to go through the
+dashboard.
+
+```
+npm run db -- supabase/migrate_event_ops.sql
+npm run db -- --query "select count(*) from order_groups"
+```
+
+It needs `SUPABASE_DB_URL` in `.env`, taken from **Project Settings -> Database -> Connection
+string -> URI**. Use the **Session pooler** string on port 5432: the transaction pooler on 6543
+cannot run the DDL in these migration files, and the direct connection needs IPv6.
+
+A whole file runs as one implicit transaction, so if any statement fails nothing is applied. The
+connection string contains your database password; it is never printed, and `.env` is gitignored.
+
+## Working with the scoring system
+
+The two systems exchange plain CSV. Both panels live on `/admin/points`.
+
+**In.** The scoring system's Export points panel writes `Team number,Team name,Total points`.
+Importing replaces each team's balance, so it is safe to run again after every challenge.
+Unknown team numbers create the team; a team whose name changed in scoring is renamed here.
+
+**Out.** The Export spend panel writes `team,points`: team number first, points last, which is
+exactly what the scoring system's Spend panel reads. Every order counts, whatever its status.
+Teams with no team number are left out and named on screen, because scoring cannot match them.
+
+`src/lib/csv.ts` mirrors the scoring system's `lib/scoring/csv.ts` on purpose. Keep them in step.
+
+## Design notes
+
+One theme, light, locked at the page level. No section inverts.
+
+- **Paper is the ground.** `sand-*` carries page, cards and wells; `line-*` the hairlines.
+  Cards sit *above* the page, so a card is whiter than what surrounds it.
+- **Ink is warm, never grey.** `ink-900` through `ink-400`, all brown-black rather than neutral.
+- **Poster colour, used sparingly.** Vermillion is the only action colour: every primary button
+  and nothing else. Saffron, jade and bougainvillea are semantic only, for rentals and attention,
+  positive figures, and negative figures or destructive actions.
+- **One colour field per screen.** The `.sunset` wash, the poster's coral-to-gold sky, appears
+  behind the masthead and nowhere else. `public/melaka-street.webp` is the banner on the entry page.
+- **Contrast.** Every text-on-background pair clears WCAG AA at 4.5:1. The `-600` step of each
+  accent is the readable one on paper; the lighter steps are for fills only.
+- **Radius.** Cards `1rem`, fields `0.625rem`, buttons and tabs full pill.
+- **Type.** Playfair Display for display type only, Plus Jakarta Sans for UI, JetBrains Mono for
+  every number, so columns of points line up and do not jitter as they tick.
+- **Navigation.** Top bar on laptop, thumb-reachable tab bar below `md`. Same content either way.
+
+## Projector
+
+`/board` is public, so the URL opens on any machine. The Present button on `/admin` opens it in a
+new tab; the control strip at the bottom has a fullscreen toggle.
+
+- **Points slide.** Ten teams per screen at most, type scaled to how many rows are showing. Pages
+  advance every 12 seconds and always complete the full cycle before starting again.
+- **Scan slide.** The poster, a large buyer QR, and the URL with a copy button.
+- Move between slides with the control strip or the left and right arrow keys. Only the points
+  slide rotates, and leaving it pauses the cycle where it stands.

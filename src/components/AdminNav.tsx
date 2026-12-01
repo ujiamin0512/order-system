@@ -1,44 +1,24 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { SignOut } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/Shell";
 
-const links = [
-  { href: "/admin", label: "Analytics" },
-  { href: "/admin/groups", label: "Groups" },
-  { href: "/admin/products", label: "Products" },
-];
-
-export function AdminNav() {
-  const pathname = usePathname();
+/** Navigation itself lives in the Shell; this is only the way out. */
+export function AdminSignOut() {
   const router = useRouter();
   return (
-    <>
-      {links.map((l) => (
-        <Link
-          key={l.href}
-          href={l.href}
-          className={`rounded-md px-2 py-1 text-sm ${
-            pathname === l.href
-              ? "bg-zinc-100 font-medium dark:bg-zinc-800"
-              : "text-zinc-600 hover:underline dark:text-zinc-300"
-          }`}
-        >
-          {l.label}
-        </Link>
-      ))}
-      <Button
-        variant="ghost"
-        onClick={async () => {
-          await createClient().auth.signOut();
-          router.push("/admin/login");
-          router.refresh();
-        }}
-      >
-        Sign out
-      </Button>
-    </>
+    <button
+      onClick={async () => {
+        await createClient().auth.signOut();
+        router.push("/admin/login");
+        router.refresh();
+      }}
+      aria-label="Sign out"
+      title="Sign out"
+      className="flex h-11 w-11 items-center justify-center rounded-full text-ink-400 transition-colors duration-300 ease-settle hover:bg-sand-200 hover:text-ink-800"
+    >
+      <SignOut size={18} />
+    </button>
   );
 }
