@@ -21,7 +21,7 @@ Next.js (App Router) + Tailwind + Zustand + Supabase. Spec: [order-system.md](or
 | `/` | Buyer | Pick a group from the dropdown (no login). |
 | `/market`, `/cart` | Buyer | Browse, add to cart, checkout. Cart persists in localStorage per browser. |
 | `/seller`, `/seller/[id]` | Seller | Public, no login. Live order feed grouped by team, filterable by team and status; update status, refund lines. |
-| `/admin/login` | Admin | Password only. Signs in as `NEXT_PUBLIC_ADMIN_EMAIL` through Supabase Auth. |
+| `/admin/login` | Admin | Email + password (Supabase Auth). Any number of admins; see below. |
 | `/admin`, `/admin/groups`, `/admin/products`, `/admin/points` | Admin | Overview, teams, products, scoring import and export. Guarded by `src/proxy.ts`. |
 | `/board` | Anyone | Projector view. Two slides: the points board and a scan-to-order QR. |
 
@@ -33,6 +33,25 @@ Next.js (App Router) + Tailwind + Zustand + Supabase. Spec: [order-system.md](or
 - Validation runs client-side for instant feedback and again server-side inside the `place_order()` RPC (atomic, with a lock so two groups can't both take the last unit).
 - Sellers have no login, so anyone with the URL can change order status; a DB trigger prevents changing anything other than `status` without an admin session.
 
+## Admins
+
+Admin is a role on a Supabase Auth account, so there can be any number of them and nothing
+needs configuring in the app. To add one:
+
+1. **Authentication -> Users -> Add user** in the Supabase dashboard. Tick *Auto Confirm User*,
+   or the account cannot sign in.
+2. Promote it, because the signup trigger gives every new account the `buyer` role:
+
+```
+npm run db -- "update public.order_profiles set role = 'admin' where id = (select id from auth.users where email = 'them@example.com')"
+```
+
+To remove an admin, delete the user in the dashboard. Their `order_profiles` row goes with them,
+since the foreign key cascades. Groups, products and orders belong to no user and are untouched.
+
+Signing in with an account that exists but is not an admin lands back on the login page saying so;
+`src/proxy.ts` guards every `/admin` route.
+
 ## Running SQL
 
 `npm run db` applies SQL straight to the database, so migrations do not have to go through the
@@ -40,12 +59,15 @@ dashboard.
 
 ```
 npm run db -- supabase/migrate_event_ops.sql
-npm run db -- --query "select count(*) from order_groups"
+npm run db -- "select count(*) from order_groups"
 ```
 
 It needs `SUPABASE_DB_URL` in `.env`, taken from **Project Settings -> Database -> Connection
 string -> URI**. Use the **Session pooler** string on port 5432: the transaction pooler on 6543
 cannot run the DDL in these migration files, and the direct connection needs IPv6.
+
+An argument that is an existing path runs as a file; anything else is treated as SQL,
+so no flag is needed and it behaves the same in PowerShell and bash.
 
 A whole file runs as one implicit transaction, so if any statement fails nothing is applied. The
 connection string contains your database password; it is never printed, and `.env` is gitignored.

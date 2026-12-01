@@ -2,11 +2,12 @@
  * Run a .sql file, or a single statement, against the Supabase database.
  *
  *   npm run db -- supabase/migrate_event_ops.sql
- *   npm run db -- --query "select count(*) from order_groups"
+ *   npm run db -- "select count(*) from order_groups"
  *
  * Reads SUPABASE_DB_URL (or DATABASE_URL) from .env. The string holds your database
  * password, so it is never printed, not even on failure.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { Client } from "pg";
 
@@ -49,17 +50,30 @@ async function main() {
     process.exit(1);
   }
 
-  const args = process.argv.slice(2);
-  const queryAt = args.indexOf("--query");
-  const isQuery = queryAt !== -1;
-  const target = isQuery ? args[queryAt + 1] : args[0];
+  const args = process.argv.slice(2).filter((a) => a !== "--query");
+  const target = args.join(" ").trim();
 
   if (!target) {
-    console.error('Usage: npm run db -- <file.sql>   |   npm run db -- --query "select 1"');
+    console.error('Usage: npm run db -- <file.sql>   |   npm run db -- "select 1"');
     process.exit(1);
   }
 
-  const sql = isQuery ? target : await readFile(target, "utf8");
+  // A path that exists is a file to run; anything else is SQL. npm strips
+  // unknown flags like --query before the script sees them, differently per
+  // shell, so the kind of argument is worked out here instead.
+  let sql;
+  let label;
+  if (existsSync(target)) {
+    sql = await readFile(target, "utf8");
+    label = `Running ${target}`;
+  } else {
+    sql = target;
+    label = "Running statement";
+    if (/\.sql$/i.test(target)) {
+      console.error(`No such file: ${target}`);
+      process.exit(1);
+    }
+  }
 
   const client = new Client({
     connectionString: url,
@@ -82,7 +96,7 @@ async function main() {
   }
 
   console.log(`Connected to ${safeTarget(url)}`);
-  console.log(isQuery ? "Running statement" : `Running ${target}`);
+  console.log(label);
 
   try {
     // node-postgres sends a multi-statement string as one implicit
