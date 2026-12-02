@@ -53,7 +53,7 @@ export default function AdminPointsPage() {
       <div className="space-y-6">
         <ImportPanel rows={rows} onDone={load} />
         <ExportPanel rows={rows} />
-        <LedgerPanel entries={ledger} />
+        <LedgerPanel entries={ledger} rows={rows} onDone={load} />
       </div>
     </Shell>
   );
@@ -350,14 +350,124 @@ function Figure({ label, value }: { label: string; value: string }) {
 /* Ledger                                                              */
 /* ------------------------------------------------------------------ */
 
-function LedgerPanel({ entries }: { entries: LedgerEntry[] }) {
+function LedgerPanel({
+  entries,
+  rows,
+  onDone,
+}: {
+  entries: LedgerEntry[];
+  rows: GroupSpend[];
+  onDone: () => void;
+}) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const undoable = entries.filter((e) => e.group_id && e.old_balance !== null);
+  const toggle = (id: string) =>
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const allPicked = undoable.length > 0 && undoable.every((e) => picked.has(e.id));
+
+  const undo = async () => {
+    setError(null);
+    // entries arrive newest first. Per team: restore the OLDEST picked entry's old balance,
+    // but only if the team's balance still equals the NEWEST picked entry's new balance.
+    const byGroup = new Map<string, LedgerEntry[]>();
+    for (const e of undoable.filter((e) => picked.has(e.id)))
+      byGroup.set(e.group_id!, [...(byGroup.get(e.group_id!) ?? []), e]);
+    if (byGroup.size === 0) return;
+    if (!window.confirm(`Undo ${picked.size} change${picked.size === 1 ? "" : "s"} on ${byGroup.size} team${byGroup.size === 1 ? "" : "s"}?`))
+      return;
+    setBusy(true);
+    const skipped: string[] = [];
+    const supabase = createClient();
+    for (const [gid, list] of byGroup) {
+      const newest = list[0];
+      const oldest = list[list.length - 1];
+      const current = rows.find((r) => r.group_id === gid)?.points_balance;
+      if (current === undefined || Number(current) !== Number(newest.new_balance)) {
+        skipped.push(newest.group_name);
+        continue;
+      }
+      const { data, error } = await supabase
+        .from("order_groups")
+        .update({ points_balance: Number(oldest.old_balance) })
+        .eq("id", gid)
+        .select("id");
+      if (error) {
+        setError(error.message);
+        break;
+      }
+      if (!data || data.length === 0) {
+        setError("The database rejected the save. Check your admin role.");
+        break;
+      }
+    }
+    if (skipped.length)
+      setError(
+        `Skipped ${skipped.join(", ")}: balance has changed since, so undoing would overwrite newer changes. Undo the later changes too.`,
+      );
+    setBusy(false);
+    setPicked(new Set());
+    onDone();
+  };
+
+  const clearAll = async () => {
+    if (!window.confirm("Clear the ENTIRE points ledger? Balances stay as they are, but the history is gone and cannot be undone."))
+      return;
+    setBusy(true);
+    setError(null);
+    const { data, error } = await createClient()
+      .from("order_points_ledger")
+      .delete()
+      .gte("created_at", "1970-01-01")
+      .select("id");
+    if (error) setError(error.message);
+    else if (!data || data.length === 0)
+      setError("Nothing was cleared. Run supabase/migrate_ledger_clear.sql once, and check your admin role.");
+    setBusy(false);
+    setPicked(new Set());
+    onDone();
+  };
+
   return (
     <Card className="space-y-4">
-      <SectionTitle>Points ledger</SectionTitle>
+      <SectionTitle
+        aside={
+          <Button variant="danger" onClick={clearAll} disabled={busy || entries.length === 0}>
+            Clear ledger
+          </Button>
+        }
+      >
+        Points ledger
+      </SectionTitle>
       <p className="max-w-[62ch] text-sm leading-relaxed text-ink-500">
         Every change to a team&apos;s points, whoever made it. If a figure ever looks wrong, this is
-        where to find out what moved it.
+        where to find out what moved it. Tick changes to undo them; the team goes back to its
+        earlier balance.
       </p>
+      <ErrorText>{error}</ErrorText>
+      {undoable.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex cursor-pointer items-center gap-2 text-ink-700">
+            <input
+              type="checkbox"
+              checked={allPicked}
+              onChange={() => setPicked(allPicked ? new Set() : new Set(undoable.map((e) => e.id)))}
+              className="h-4 w-4 accent-[var(--color-vermillion-500)]"
+            />
+            Select all
+          </label>
+          <Button variant="secondary" onClick={undo} disabled={busy || picked.size === 0}>
+            Undo selected ({picked.size})
+          </Button>
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <Empty>Nothing has changed a balance yet.</Empty>
@@ -370,6 +480,14 @@ function LedgerPanel({ entries }: { entries: LedgerEntry[] }) {
                 : null;
             return (
               <li key={e.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  aria-label="Select change"
+                  disabled={!e.group_id || e.old_balance === null}
+                  checked={picked.has(e.id)}
+                  onChange={() => toggle(e.id)}
+                  className="h-4 w-4 self-center accent-[var(--color-vermillion-500)] disabled:opacity-30"
+                />
                 <span className="tabular font-mono text-xs text-ink-400">
                   {new Date(e.created_at).toLocaleString()}
                 </span>

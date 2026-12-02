@@ -104,6 +104,24 @@ export default function AdminGroupsPage() {
     load();
   };
 
+  const resetTeams = async () => {
+    if (
+      !window.confirm(
+        `Delete ALL ${groups.length} teams with their points and orders? This cannot be undone.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    const { error } = await createClient()
+      .from("order_groups")
+      .delete()
+      .gte("created_at", "1970-01-01");
+    if (error) setError(error.message);
+    await load();
+    setBusy(false);
+  };
+
   const remove = async (g: Group) => {
     if (!window.confirm(`Delete "${g.name}"? All of its orders go with it.`)) return;
     const { error } = await createClient().from("order_groups").delete().eq("id", g.id);
@@ -151,6 +169,21 @@ export default function AdminGroupsPage() {
             </Field>
             <Button variant="secondary" className="w-full" onClick={createOne} disabled={busy}>
               Add team
+            </Button>
+          </Card>
+
+          <Card className="space-y-3">
+            <SectionTitle>Reset</SectionTitle>
+            <p className="text-sm leading-relaxed text-ink-500">
+              Deletes every team together with its points and orders. Start fresh with Bulk create.
+            </p>
+            <Button
+              variant="danger"
+              className="w-full"
+              onClick={resetTeams}
+              disabled={busy || groups.length === 0}
+            >
+              Delete all teams
             </Button>
           </Card>
         </div>
