@@ -81,6 +81,8 @@ export default function AdminProductsPage() {
   const [form, setForm] = useState<Form>(emptyForm);
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [adjDir, setAdjDir] = useState<"up" | "down">("up");
+  const [adjPct, setAdjPct] = useState("");
 
   const load = useCallback(async () => {
     const { data, error } = await createClient()
@@ -151,6 +153,36 @@ export default function AdminProductsPage() {
     load();
   };
 
+  const applyAdjust = async () => {
+    const pct = Number(adjPct);
+    if (!/^\d+$/.test(adjPct.trim()) || pct < 1)
+      return setError("Percent must be a whole number of 1 or more");
+    if (adjDir === "down" && pct > 100) return setError("Cannot deduct more than 100%");
+    const factor = adjDir === "up" ? 1 + pct / 100 : 1 - pct / 100;
+    if (
+      !window.confirm(
+        `${adjDir === "up" ? "Add" : "Deduct"} ${pct}% ${adjDir === "up" ? "to" : "from"} the points of all ${products.length} products?`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    const supabase = createClient();
+    const results = await Promise.all(
+      products.map((p) =>
+        supabase
+          .from("order_products")
+          .update({ points: Math.max(0, Math.round(p.points * factor)) })
+          .eq("id", p.id),
+      ),
+    );
+    setBusy(false);
+    const failed = results.find((r) => r.error);
+    if (failed?.error) setError(failed.error.message);
+    else setAdjPct("");
+    load();
+  };
+
   const remove = async (p: Product) => {
     if (!window.confirm(`Delete "${p.name}"?`)) return;
     const { error } = await createClient()
@@ -176,7 +208,8 @@ export default function AdminProductsPage() {
     <Shell title="Products" nav={adminNav} right={<AdminSignOut />} wide>
       <ErrorText>{error}</ErrorText>
       <div className="grid gap-6 lg:grid-cols-[340px_1fr] lg:items-start">
-        <Card className="h-fit space-y-4 lg:sticky lg:top-24">
+        <div className="h-fit space-y-6 lg:sticky lg:top-24">
+        <Card className="space-y-4">
           <SectionTitle>
             {editing === "new" ? "New product" : editing ? "Edit product" : "Products"}
           </SectionTitle>
@@ -250,6 +283,43 @@ export default function AdminProductsPage() {
             </>
           )}
         </Card>
+
+        <Card className="space-y-3">
+          <SectionTitle>Adjust all prices</SectionTitle>
+          <p className="text-sm leading-relaxed text-ink-500">
+            Raise or lower every product&apos;s points by a percentage of its current price.
+            Results are rounded to a whole number.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant={adjDir === "up" ? "primary" : "secondary"}
+              className="flex-1"
+              onClick={() => setAdjDir("up")}
+            >
+              Add %
+            </Button>
+            <Button
+              variant={adjDir === "down" ? "primary" : "secondary"}
+              className="flex-1"
+              onClick={() => setAdjDir("down")}
+            >
+              Deduct %
+            </Button>
+          </div>
+          <Field label="Percent (whole number)">
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              value={adjPct}
+              onChange={(e) => setAdjPct(e.target.value)}
+            />
+          </Field>
+          <Button className="w-full" onClick={applyAdjust} disabled={busy || products.length === 0}>
+            Apply to {products.length} item{products.length === 1 ? "" : "s"}
+          </Button>
+        </Card>
+        </div>
 
         <Card>
           <SectionTitle
